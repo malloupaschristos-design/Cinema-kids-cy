@@ -1,0 +1,1266 @@
+name: Build CINEMA KIDS CY APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create project files
+        env:
+          FILE_SETTINGS: |
+            pluginManagement {
+                repositories {
+                    google()
+                    mavenCentral()
+                    gradlePluginPortal()
+                }
+            }
+            dependencyResolutionManagement {
+                repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                repositories {
+                    google()
+                    mavenCentral()
+                }
+            }
+            rootProject.name = "CinemaKidsCY"
+            include(":app")
+
+          FILE_ROOT_BUILD: |
+            plugins {
+                id("com.android.application") version "8.9.1" apply false
+                id("org.jetbrains.kotlin.android") version "2.1.20" apply false
+                id("org.jetbrains.kotlin.plugin.compose") version "2.1.20" apply false
+            }
+
+          FILE_GRADLE_PROPS: |
+            org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+            android.useAndroidX=true
+            kotlin.code.style=official
+            android.nonTransitiveRClass=true
+
+          FILE_APP_BUILD: |
+            plugins {
+                id("com.android.application")
+                id("org.jetbrains.kotlin.android")
+                id("org.jetbrains.kotlin.plugin.compose")
+            }
+            android {
+                namespace = "cy.cinemakids.tv"
+                compileSdk = 35
+                defaultConfig {
+                    applicationId = "cy.cinemakids.tv"
+                    minSdk = 24
+                    targetSdk = 35
+                    versionCode = 1
+                    versionName = "1.0.0"
+                }
+                buildFeatures {
+                    compose = true
+                }
+                compileOptions {
+                    sourceCompatibility = JavaVersion.VERSION_17
+                    targetCompatibility = JavaVersion.VERSION_17
+                }
+                kotlinOptions {
+                    jvmTarget = "17"
+                }
+            }
+            dependencies {
+                val composeBom = platform("androidx.compose:compose-bom:2025.12.01")
+                implementation(composeBom)
+                implementation("androidx.core:core-ktx:1.15.0")
+                implementation("androidx.activity:activity-compose:1.10.1")
+                implementation("androidx.compose.foundation:foundation")
+                implementation("androidx.compose.material:material-icons-extended")
+                implementation("androidx.tv:tv-material:1.1.0")
+                implementation("androidx.navigation:navigation-compose:2.8.9")
+                implementation("io.coil-kt:coil-compose:2.7.0")
+                implementation("androidx.media3:media3-exoplayer:1.6.1")
+                implementation("androidx.media3:media3-ui:1.6.1")
+            }
+
+          FILE_MANIFEST: |
+            <?xml version="1.0" encoding="utf-8"?>
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <uses-permission android:name="android.permission.INTERNET" />
+                <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+                <uses-feature android:name="android.software.leanback" android:required="true" />
+                <application
+                    android:allowBackup="true"
+                    android:banner="@drawable/tv_banner"
+                    android:icon="@drawable/tv_icon"
+                    android:label="CINEMA KIDS CY"
+                    android:supportsRtl="true"
+                    android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+                    android:usesCleartextTraffic="false">
+                    <activity
+                        android:name=".MainActivity"
+                        android:exported="true"
+                        android:screenOrientation="landscape"
+                        android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize">
+                        <intent-filter>
+                            <action android:name="android.intent.action.MAIN" />
+                            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                        </intent-filter>
+                    </activity>
+                </application>
+            </manifest>
+
+          FILE_ICON: |
+            <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                android:width="108dp"
+                android:height="108dp"
+                android:viewportWidth="108"
+                android:viewportHeight="108">
+                <path android:fillColor="#0A0D14" android:pathData="M0,0h108v108h-108z" />
+                <path android:fillColor="#E50914" android:pathData="M24,24h30v60h-30z" />
+                <path android:fillColor="#1E88E5" android:pathData="M54,24h30v60h-30z" />
+                <path android:fillColor="#FFFFFF" android:pathData="M42,36l28,18l-28,18z" />
+            </vector>
+
+          FILE_BANNER: |
+            <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+                <item>
+                    <shape android:shape="rectangle">
+                        <size android:width="320dp" android:height="180dp" />
+                        <gradient
+                            android:angle="0"
+                            android:startColor="#0A0D14"
+                            android:centerColor="#1A0B14"
+                            android:endColor="#0A1A32" />
+                    </shape>
+                </item>
+                <item android:width="90dp" android:height="90dp" android:gravity="center">
+                    <vector
+                        android:width="90dp"
+                        android:height="90dp"
+                        android:viewportWidth="108"
+                        android:viewportHeight="108">
+                        <path android:fillColor="#E50914" android:pathData="M20,20h34v68h-34z" />
+                        <path android:fillColor="#1E88E5" android:pathData="M54,20h34v68h-34z" />
+                        <path android:fillColor="#FFFFFF" android:pathData="M42,34l30,20l-30,20z" />
+                    </vector>
+                </item>
+            </layer-list>
+
+          FILE_MAIN: |
+            @file:OptIn(
+                androidx.tv.material3.ExperimentalTvMaterial3Api::class,
+                androidx.media3.common.util.UnstableApi::class
+            )
+
+            package cy.cinemakids.tv
+
+            import android.app.Activity
+            import android.content.Intent
+            import android.net.Uri
+            import android.os.Bundle
+            import android.speech.RecognizerIntent
+            import android.view.ViewGroup
+            import android.widget.FrameLayout
+            import androidx.activity.ComponentActivity
+            import androidx.activity.compose.rememberLauncherForActivityResult
+            import androidx.activity.compose.setContent
+            import androidx.activity.result.contract.ActivityResultContracts
+            import androidx.compose.animation.AnimatedVisibility
+            import androidx.compose.animation.fadeIn
+            import androidx.compose.animation.fadeOut
+            import androidx.compose.foundation.BorderStroke
+            import androidx.compose.foundation.background
+            import androidx.compose.foundation.focusable
+            import androidx.compose.foundation.layout.Arrangement
+            import androidx.compose.foundation.layout.Box
+            import androidx.compose.foundation.layout.Column
+            import androidx.compose.foundation.layout.PaddingValues
+            import androidx.compose.foundation.layout.Row
+            import androidx.compose.foundation.layout.Spacer
+            import androidx.compose.foundation.layout.aspectRatio
+            import androidx.compose.foundation.layout.fillMaxHeight
+            import androidx.compose.foundation.layout.fillMaxSize
+            import androidx.compose.foundation.layout.fillMaxWidth
+            import androidx.compose.foundation.layout.height
+            import androidx.compose.foundation.layout.padding
+            import androidx.compose.foundation.layout.width
+            import androidx.compose.foundation.lazy.LazyColumn
+            import androidx.compose.foundation.lazy.LazyRow
+            import androidx.compose.foundation.lazy.grid.GridCells
+            import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+            import androidx.compose.foundation.lazy.grid.items
+            import androidx.compose.foundation.lazy.items
+            import androidx.compose.foundation.shape.RoundedCornerShape
+            import androidx.compose.material.icons.Icons
+            import androidx.compose.material.icons.automirrored.filled.ArrowBack
+            import androidx.compose.material.icons.automirrored.filled.Backspace
+            import androidx.compose.material.icons.filled.Clear
+            import androidx.compose.material.icons.filled.Explore
+            import androidx.compose.material.icons.filled.FamilyRestroom
+            import androidx.compose.material.icons.filled.Forward10
+            import androidx.compose.material.icons.filled.Home
+            import androidx.compose.material.icons.filled.Info
+            import androidx.compose.material.icons.filled.Mic
+            import androidx.compose.material.icons.filled.Movie
+            import androidx.compose.material.icons.filled.Pause
+            import androidx.compose.material.icons.filled.PlayArrow
+            import androidx.compose.material.icons.filled.Replay10
+            import androidx.compose.material.icons.filled.Search
+            import androidx.compose.material.icons.filled.SentimentVerySatisfied
+            import androidx.compose.runtime.Composable
+            import androidx.compose.runtime.DisposableEffect
+            import androidx.compose.runtime.LaunchedEffect
+            import androidx.compose.runtime.getValue
+            import androidx.compose.runtime.mutableLongStateOf
+            import androidx.compose.runtime.mutableStateOf
+            import androidx.compose.runtime.remember
+            import androidx.compose.runtime.setValue
+            import androidx.compose.ui.Alignment
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.draw.clip
+            import androidx.compose.ui.focus.FocusRequester
+            import androidx.compose.ui.focus.focusRequester
+            import androidx.compose.ui.graphics.Brush
+            import androidx.compose.ui.graphics.Color
+            import androidx.compose.ui.graphics.vector.ImageVector
+            import androidx.compose.ui.input.key.Key
+            import androidx.compose.ui.input.key.KeyEventType
+            import androidx.compose.ui.input.key.key
+            import androidx.compose.ui.input.key.onPreviewKeyEvent
+            import androidx.compose.ui.input.key.type
+            import androidx.compose.ui.layout.ContentScale
+            import androidx.compose.ui.platform.LocalContext
+            import androidx.compose.ui.text.TextStyle
+            import androidx.compose.ui.text.font.FontWeight
+            import androidx.compose.ui.text.style.TextOverflow
+            import androidx.compose.ui.unit.dp
+            import androidx.compose.ui.unit.sp
+            import androidx.compose.ui.viewinterop.AndroidView
+            import androidx.media3.common.C
+            import androidx.media3.common.MediaItem
+            import androidx.media3.common.MimeTypes
+            import androidx.media3.common.TrackSelectionParameters
+            import androidx.media3.datasource.DefaultHttpDataSource
+            import androidx.media3.exoplayer.ExoPlayer
+            import androidx.media3.exoplayer.source.MergingMediaSource
+            import androidx.media3.exoplayer.source.ProgressiveMediaSource
+            import androidx.media3.ui.AspectRatioFrameLayout
+            import androidx.media3.ui.PlayerView
+            import androidx.navigation.NavType
+            import androidx.navigation.compose.NavHost
+            import androidx.navigation.compose.composable
+            import androidx.navigation.compose.rememberNavController
+            import androidx.navigation.navArgument
+            import androidx.tv.material3.Border
+            import androidx.tv.material3.Button
+            import androidx.tv.material3.ButtonDefaults
+            import androidx.tv.material3.Card
+            import androidx.tv.material3.CardDefaults
+            import androidx.tv.material3.Carousel
+            import androidx.tv.material3.DrawerValue
+            import androidx.tv.material3.Icon
+            import androidx.tv.material3.IconButton
+            import androidx.tv.material3.MaterialTheme
+            import androidx.tv.material3.NavigationDrawer
+            import androidx.tv.material3.NavigationDrawerItem
+            import androidx.tv.material3.NavigationDrawerItemDefaults
+            import androidx.tv.material3.OutlinedButton
+            import androidx.tv.material3.OutlinedButtonDefaults
+            import androidx.tv.material3.Text
+            import androidx.tv.material3.Typography
+            import androidx.tv.material3.darkColorScheme
+            import androidx.tv.material3.rememberDrawerState
+            import coil.compose.AsyncImage
+            import kotlinx.coroutines.delay
+
+            object CinemaColors {
+                val BackgroundDark = Color(0xFF0A0D14)
+                val SurfaceDark = Color(0xFF121722)
+                val CardSurface = Color(0xFF182032)
+                val CinemaRed = Color(0xFFE50914)
+                val CinemaRedDark = Color(0xFFB20710)
+                val KidsBlue = Color(0xFF1E88E5)
+                val FocusBlueGlow = Color(0xFF00B0FF)
+                val TextPrimary = Color(0xFFF5F7FA)
+                val TextSecondary = Color(0xFFA8B3CF)
+                val LegalGreen = Color(0xFF2ECC71)
+            }
+
+            private val CinemaDarkColorScheme = darkColorScheme(
+                primary = CinemaColors.CinemaRed,
+                onPrimary = Color.White,
+                primaryContainer = CinemaColors.CinemaRedDark,
+                onPrimaryContainer = Color.White,
+                secondary = CinemaColors.KidsBlue,
+                onSecondary = Color.White,
+                secondaryContainer = Color(0xFF123254),
+                onSecondaryContainer = CinemaColors.FocusBlueGlow,
+                tertiary = CinemaColors.FocusBlueGlow,
+                background = CinemaColors.BackgroundDark,
+                onBackground = CinemaColors.TextPrimary,
+                surface = CinemaColors.SurfaceDark,
+                onSurface = CinemaColors.TextPrimary,
+                surfaceVariant = CinemaColors.CardSurface,
+                onSurfaceVariant = CinemaColors.TextSecondary,
+                border = CinemaColors.FocusBlueGlow
+            )
+
+            private val CinemaTypography = Typography(
+                displaySmall = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = CinemaColors.TextPrimary),
+                headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, color = CinemaColors.TextPrimary),
+                titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = CinemaColors.TextPrimary),
+                titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = CinemaColors.TextPrimary),
+                bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 23.sp, color = CinemaColors.TextSecondary),
+                bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, color = CinemaColors.TextSecondary),
+                labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            )
+
+            enum class MovieCategory(val greekTitle: String) {
+                ANIMATION("Κινούμενα Σχέδια"),
+                ADVENTURE("Περιπέτεια"),
+                COMEDY("Κωμωδία"),
+                FAMILY("Οικογενειακά")
+            }
+
+            enum class AudioStatus(val greekLabel: String) {
+                GREEK_DUBBED("🔊 Μεταγλωττισμένο (Ελληνικά)"),
+                NO_DIALOGUE("🎵 Χωρίς Διαλόγους (Για Όλα τα Παιδιά)"),
+                GREEK_SUBTITLES("💬 Αγγλικά / Ελληνικοί Υπότιτλοι")
+            }
+
+            data class Movie(
+                val id: String,
+                val titleGreek: String,
+                val originalTitle: String,
+                val descriptionGreek: String,
+                val year: Int,
+                val durationMinutes: Int,
+                val ageRating: String,
+                val categories: List<MovieCategory>,
+                val posterUrl: String,
+                val backdropUrl: String,
+                val streamUrl: String,
+                val greekDubAudioUrl: String? = null,
+                val greekSubtitlesUrl: String? = null,
+                val audioStatus: AudioStatus,
+                val licenseInfo: String,
+                val isFeatured: Boolean = false
+            )
+
+            object MovieRepository {
+                val allMovies: List<Movie> = listOf(
+                    Movie(
+                        id = "big_buck_bunny",
+                        titleGreek = "Ο Μεγάλος Λαγός (Big Buck Bunny)",
+                        originalTitle = "Big Buck Bunny",
+                        descriptionGreek = "Ένας καλόκαρδος γιγάντιος λαγός ζει ειρηνικά στο δάσος, μέχρι που τρία σκανδαλιάρικα τρωκτικά αρχίζουν να ενοχλούν τα ζωάκια. Τότε αποφασίζει να τους δώσει ένα αστείο μάθημα!",
+                        year = 2008,
+                        durationMinutes = 10,
+                        ageRating = "Κατάλληλο (3+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.COMEDY, MovieCategory.FAMILY),
+                        posterUrl = "https://peach.blender.org/wp-content/uploads/title_anouncement.jpg?x11217",
+                        backdropUrl = "https://peach.blender.org/wp-content/uploads/bbb-splash.png",
+                        streamUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                        audioStatus = AudioStatus.NO_DIALOGUE,
+                        licenseInfo = "Creative Commons CC-BY (Blender Foundation)",
+                        isFeatured = true
+                    ),
+                    Movie(
+                        id = "gullivers_travels_1939",
+                        titleGreek = "Τα Ταξίδια του Γκιούλιβερ",
+                        originalTitle = "Gulliver's Travels (1939)",
+                        descriptionGreek = "Μετά από μια δυνατή θαλασσοταραχή, ο ναυτικός Γκιούλιβερ ναυαγεί στις ακτές της Λιλιπούτης, ενός βασιλείου γεμάτου μικροσκοπικούς ανθρώπους, και προσπαθεί να φέρει ειρήνη.",
+                        year = 1939,
+                        durationMinutes = 76,
+                        ageRating = "Κατάλληλο (6+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.ADVENTURE, MovieCategory.FAMILY),
+                        posterUrl = "https://upload.wikimedia.org/wikipedia/commons/7/7c/Gullivers_travel_poster_3.jpg",
+                        backdropUrl = "https://upload.wikimedia.org/wikipedia/commons/7/7c/Gullivers_travel_poster_3.jpg",
+                        streamUrl = "https://archive.org/download/gullivers_travels1939/gullivers_travels1939.mp4",
+                        audioStatus = AudioStatus.GREEK_SUBTITLES,
+                        licenseInfo = "Public Domain (Fleischer Studios, 1939)",
+                        isFeatured = true
+                    ),
+                    Movie(
+                        id = "caminandes_llamigos",
+                        titleGreek = "Κόρο το Λάμα: Φίλοι στον Πάγο",
+                        originalTitle = "Caminandes: Llamigos",
+                        descriptionGreek = "Στα χιονισμένα βουνά της Παταγονίας, το πεισματάρικο λάμα Κόρο προσπαθεί να φτάσει ένα λαχταριστό μούρο, αλλά αυτή τη φορά συναντά έναν χαριτωμένο πιγκουίνο!",
+                        year = 2016,
+                        durationMinutes = 3,
+                        ageRating = "Κατάλληλο (3+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.COMEDY, MovieCategory.FAMILY),
+                        posterUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Caminandes_Llamigos_poster.jpg/800px-Caminandes_Llamigos_poster.jpg",
+                        backdropUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Caminandes_Llamigos_poster.jpg/1280px-Caminandes_Llamigos_poster.jpg",
+                        streamUrl = "https://upload.wikimedia.org/wikipedia/commons/2/25/Caminandes_3_-_Llamigos_-_Blender_Open_Movie.webm",
+                        audioStatus = AudioStatus.NO_DIALOGUE,
+                        licenseInfo = "Creative Commons CC-BY (Blender Studio)",
+                        isFeatured = true
+                    ),
+                    Movie(
+                        id = "wing_it",
+                        titleGreek = "Πτήση στο Διάστημα (Wing It!)",
+                        originalTitle = "Wing It!",
+                        descriptionGreek = "Ένας σχολαστικός μηχανικός δέχεται την απρόσμενη επίσκεψη μιας ενθουσιώδους γάτας-πιλότου και οι δυο τους εκτοξεύονται στον ουρανό με έναν πύραυλο!",
+                        year = 2023,
+                        durationMinutes = 4,
+                        ageRating = "Κατάλληλο (4+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.ADVENTURE, MovieCategory.COMEDY),
+                        posterUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/WING_IT%21_-_Blender_Open_Movie-full_movie.webm/1200px--WING_IT%21_-_Blender_Open_Movie-full_movie.webm.jpg",
+                        backdropUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/WING_IT%21_-_Blender_Open_Movie-full_movie.webm/1200px--WING_IT%21_-_Blender_Open_Movie-full_movie.webm.jpg",
+                        streamUrl = "https://upload.wikimedia.org/wikipedia/commons/f/f1/WING_IT%21_-_Blender_Open_Movie-full_movie.webm",
+                        audioStatus = AudioStatus.NO_DIALOGUE,
+                        licenseInfo = "Creative Commons CC-BY (Blender Studio)"
+                    ),
+                    Movie(
+                        id = "spring_2019",
+                        titleGreek = "Άνοιξη: Το Κορίτσι και το Σκυλάκι",
+                        originalTitle = "Spring",
+                        descriptionGreek = "Μια μαγευτική ιστορία για μια νεαρή βοσκοπούλα και τον πιστό της σκύλο που ταξιδεύουν πάνω από τα σύννεφα για να ξυπνήσουν την άνοιξη.",
+                        year = 2019,
+                        durationMinutes = 8,
+                        ageRating = "Κατάλληλο (5+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.ADVENTURE, MovieCategory.FAMILY),
+                        posterUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Spring_-_Blender_Open_Movie.webm/1200px--Spring_-_Blender_Open_Movie.webm.jpg",
+                        backdropUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Spring_-_Blender_Open_Movie.webm/1200px--Spring_-_Blender_Open_Movie.webm.jpg",
+                        streamUrl = "https://upload.wikimedia.org/wikipedia/commons/6/64/Spring_-_Blender_Open_Movie.webm",
+                        audioStatus = AudioStatus.NO_DIALOGUE,
+                        licenseInfo = "Creative Commons CC-BY (Blender Studio)"
+                    ),
+                    Movie(
+                        id = "popeye_sindbad_1936",
+                        titleGreek = "Ο Ποπάι συναντά τον Σεβάχ τον Θαλασσινό",
+                        originalTitle = "Popeye the Sailor Meets Sindbad the Sailor",
+                        descriptionGreek = "Ο γενναίος ναύτης Ποπάι ταξιδεύει στο μυστηριώδες νησί του Σεβάχ, όπου αντιμετωπίζει ένα γιγάντιο πουλί, έναν γίγαντα και σώζει την Όλιβ!",
+                        year = 1936,
+                        durationMinutes = 17,
+                        ageRating = "Κατάλληλο (6+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.ADVENTURE, MovieCategory.COMEDY),
+                        posterUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Popeye_the_Sailor_Meets_Sindbad_the_Sailor_%281936%29_poster.jpg/800px-Popeye_the_Sailor_Meets_Sindbad_the_Sailor_%281936%29_poster.jpg",
+                        backdropUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Popeye_the_Sailor_Meets_Sindbad_the_Sailor_%281936%29_poster.jpg/1280px-Popeye_the_Sailor_Meets_Sindbad_the_Sailor_%281936%29_poster.jpg",
+                        streamUrl = "https://archive.org/download/1936publicdomainanimation/1936.11.27%20-%20Popeye%20the%20Sailor%20Meets%20Sindbad%20the%20Sailor.mp4",
+                        audioStatus = AudioStatus.GREEK_SUBTITLES,
+                        licenseInfo = "Public Domain (Fleischer Studios, 1936)"
+                    ),
+                    Movie(
+                        id = "caminandes_dillama",
+                        titleGreek = "Κόρο το Λάμα: Το Δύσκολο Πέρασμα",
+                        originalTitle = "Caminandes: Gran Dillama",
+                        descriptionGreek = "Ο Κόρο πεινάει και βλέπει ζουμερά μήλα στην απέναντι πλευρά του δρόμου. Όμως ένας ψηλός φράχτης και ένας αρμαντίλος κάνουν την περιπέτεια ξεκαρδιστική!",
+                        year = 2013,
+                        durationMinutes = 3,
+                        ageRating = "Κατάλληλο (3+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.COMEDY, MovieCategory.FAMILY),
+                        posterUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm/1200px--Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm.jpg",
+                        backdropUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm/1200px--Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm.jpg",
+                        streamUrl = "https://upload.wikimedia.org/wikipedia/commons/4/45/Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm",
+                        audioStatus = AudioStatus.NO_DIALOGUE,
+                        licenseInfo = "Creative Commons CC-BY (Blender Foundation)"
+                    ),
+                    Movie(
+                        id = "sintel_2010",
+                        titleGreek = "Σίντελ και ο Μικρός Δράκος",
+                        originalTitle = "Sintel",
+                        descriptionGreek = "Μια γενναία νεαρή ηρωίδα διασχίζει χιονισμένα βουνά και ερήμους αναζητώντας τον μικρό δράκο που μεγάλωσε σαν φίλο της, σε μια επική ταινία φαντασίας.",
+                        year = 2010,
+                        durationMinutes = 15,
+                        ageRating = "Κατάλληλο (9+)",
+                        categories = listOf(MovieCategory.ANIMATION, MovieCategory.ADVENTURE),
+                        posterUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Sintel_poster.jpg/800px-Sintel_poster.jpg",
+                        backdropUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/Sintel_wallpaper_dragon.jpg/1280px-Sintel_wallpaper_dragon.jpg",
+                        streamUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+                        audioStatus = AudioStatus.GREEK_SUBTITLES,
+                        licenseInfo = "Creative Commons CC-BY (Blender Foundation)"
+                    )
+                )
+
+                fun featuredMovies(): List<Movie> = allMovies.filter { it.isFeatured }
+                fun moviesByCategory(category: MovieCategory): List<Movie> = allMovies.filter { category in it.categories }
+                fun findById(id: String): Movie? = allMovies.find { it.id == id }
+                fun search(query: String, categoryFilter: MovieCategory?): List<Movie> {
+                    val trimmed = query.trim().lowercase()
+                    return allMovies.filter { movie ->
+                        val matchesCat = categoryFilter == null || categoryFilter in movie.categories
+                        val matchesQuery = trimmed.isEmpty() ||
+                            movie.titleGreek.lowercase().contains(trimmed) ||
+                            movie.originalTitle.lowercase().contains(trimmed) ||
+                            movie.descriptionGreek.lowercase().contains(trimmed)
+                        matchesCat && matchesQuery
+                    }
+                }
+            }
+
+            class MainActivity : ComponentActivity() {
+                override fun onCreate(savedInstanceState: Bundle?) {
+                    super.onCreate(savedInstanceState)
+                    setContent {
+                        MaterialTheme(colorScheme = CinemaDarkColorScheme, typography = CinemaTypography) {
+                            CinemaKidsApp()
+                        }
+                    }
+                }
+            }
+
+            @Composable
+            fun CinemaKidsApp() {
+                val navController = rememberNavController()
+                NavHost(navController = navController, startDestination = "home") {
+                    composable("home") {
+                        HomeScreen(
+                            onMovieClick = { movie -> navController.navigate("detail/${movie.id}") },
+                            onPlayMovie = { movie -> navController.navigate("player/${movie.id}") },
+                            onOpenSearch = { navController.navigate("search") }
+                        )
+                    }
+                    composable("search") {
+                        SearchScreen(
+                            onMovieClick = { movie -> navController.navigate("detail/${movie.id}") },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(
+                        route = "detail/{movieId}",
+                        arguments = listOf(navArgument("movieId") { type = NavType.StringType })
+                    ) { backStackEntry ->
+                        val movie = MovieRepository.findById(backStackEntry.arguments?.getString("movieId").orEmpty())
+                        if (movie != null) {
+                            MovieDetailScreen(
+                                movie = movie,
+                                onPlayClick = { navController.navigate("player/${it.id}") },
+                                onRelatedMovieClick = { navController.navigate("detail/${it.id}") },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
+                    composable(
+                        route = "player/{movieId}",
+                        arguments = listOf(navArgument("movieId") { type = NavType.StringType })
+                    ) { backStackEntry ->
+                        val movie = MovieRepository.findById(backStackEntry.arguments?.getString("movieId").orEmpty())
+                        if (movie != null) {
+                            PlayerScreen(movie = movie, onBack = { navController.popBackStack() })
+                        }
+                    }
+                }
+            }
+
+            @Composable
+            fun CinemaKidsLogo(modifier: Modifier = Modifier) {
+                Row(
+                    modifier = modifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Brush.horizontalGradient(listOf(CinemaColors.CinemaRed, CinemaColors.KidsBlue)))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(text = "CK", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    }
+                    Text(text = "CINEMA ", color = CinemaColors.CinemaRed, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                    Text(text = "KIDS CY", color = CinemaColors.FocusBlueGlow, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                }
+            }
+
+            @Composable
+            fun MoviePosterCard(movie: Movie, onClick: () -> Unit, modifier: Modifier = Modifier) {
+                Card(
+                    onClick = onClick,
+                    modifier = modifier.width(248.dp).aspectRatio(16f / 9f),
+                    shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
+                    scale = CardDefaults.scale(focusedScale = 1.07f),
+                    border = CardDefaults.border(
+                        focusedBorder = Border(BorderStroke(3.dp, CinemaColors.FocusBlueGlow), RoundedCornerShape(10.dp))
+                    ),
+                    colors = CardDefaults.colors(containerColor = CinemaColors.CardSurface, focusedContainerColor = CinemaColors.CardSurface)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AsyncImage(
+                            model = movie.backdropUrl,
+                            contentDescription = movie.titleGreek,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x990A0D14), Color(0xEE0A0D14))))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(CinemaColors.CinemaRed.copy(alpha = 0.9f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(text = "ΔΩΡΕΑΝ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp)
+                        ) {
+                            Text(text = movie.titleGreek, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = "${movie.year} • ${movie.durationMinutes} λ. • ${movie.ageRating}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 12.sp,
+                                color = CinemaColors.FocusBlueGlow,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            private enum class NavMenuItem(val label: String, val icon: ImageVector, val category: MovieCategory? = null) {
+                SEARCH("Αναζήτηση", Icons.Default.Search),
+                HOME("Αρχική", Icons.Default.Home),
+                ANIMATION("Κινούμενα Σχέδια", Icons.Default.Movie, MovieCategory.ANIMATION),
+                ADVENTURE("Περιπέτεια", Icons.Default.Explore, MovieCategory.ADVENTURE),
+                COMEDY("Κωμωδία", Icons.Default.SentimentVerySatisfied, MovieCategory.COMEDY),
+                FAMILY("Οικογενειακά", Icons.Default.FamilyRestroom, MovieCategory.FAMILY)
+            }
+
+            @Composable
+            fun HomeScreen(
+                onMovieClick: (Movie) -> Unit,
+                onPlayMovie: (Movie) -> Unit,
+                onOpenSearch: () -> Unit
+            ) {
+                val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+                var selectedMenu by remember { mutableStateOf(NavMenuItem.HOME) }
+                val featuredMovies = remember { MovieRepository.featuredMovies() }
+                val visibleCategories = remember(selectedMenu) {
+                    if (selectedMenu.category != null) listOf(selectedMenu.category!!) else MovieCategory.entries
+                }
+
+                NavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .background(Color(0xFF07090F))
+                                .padding(horizontal = 12.dp, vertical = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (drawerState.currentValue == DrawerValue.Open) {
+                                CinemaKidsLogo(modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp))
+                            } else {
+                                Text(
+                                    text = "CK",
+                                    color = CinemaColors.CinemaRed,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                                )
+                            }
+                            NavMenuItem.entries.forEach { item ->
+                                NavigationDrawerItem(
+                                    selected = selectedMenu == item,
+                                    onClick = {
+                                        if (item == NavMenuItem.SEARCH) onOpenSearch() else selectedMenu = item
+                                    },
+                                    leadingContent = { Icon(imageVector = item.icon, contentDescription = item.label) },
+                                    colors = NavigationDrawerItemDefaults.colors(
+                                        selectedContainerColor = CinemaColors.CinemaRed,
+                                        selectedContentColor = Color.White,
+                                        focusedContainerColor = CinemaColors.KidsBlue,
+                                        focusedContentColor = Color.White,
+                                        contentColor = CinemaColors.TextSecondary
+                                    )
+                                ) {
+                                    Text(text = item.label, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().background(CinemaColors.BackgroundDark),
+                        contentPadding = PaddingValues(bottom = 36.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 24.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CinemaKidsLogo()
+                                Text(
+                                    text = "100% Δωρεάν & Νόμιμες Παιδικές Ταινίες",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = CinemaColors.FocusBlueGlow
+                                )
+                            }
+                        }
+                        if (selectedMenu == NavMenuItem.HOME) {
+                            item { HeroCarousel(movies = featuredMovies, onPlayMovie = onPlayMovie, onMovieClick = onMovieClick) }
+                        }
+                        items(visibleCategories, key = { it.name }) { category ->
+                            val categoryMovies = remember(category) { MovieRepository.moviesByCategory(category) }
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    text = category.greekTitle,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    modifier = Modifier.padding(horizontal = 48.dp)
+                                )
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 48.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                                ) {
+                                    items(categoryMovies, key = { it.id }) { movie ->
+                                        MoviePosterCard(movie = movie, onClick = { onMovieClick(movie) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            @Composable
+            private fun HeroCarousel(movies: List<Movie>, onPlayMovie: (Movie) -> Unit, onMovieClick: (Movie) -> Unit) {
+                Carousel(
+                    itemCount = movies.size,
+                    modifier = Modifier.fillMaxWidth().height(340.dp).padding(horizontal = 48.dp).clip(RoundedCornerShape(16.dp))
+                ) { index ->
+                    val movie = movies[index]
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AsyncImage(model = movie.backdropUrl, contentDescription = movie.titleGreek, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Brush.horizontalGradient(listOf(Color(0xF20A0D14), Color(0xB30A0D14), Color.Transparent)))
+                        )
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(0.65f).padding(32.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(CinemaColors.CinemaRed).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text("ΠΡΟΤΕΙΝΟΜΕΝΗ", style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                                Box(modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(CinemaColors.KidsBlue).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text(movie.audioStatus.greekLabel, style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Text(text = movie.titleGreek, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(text = movie.descriptionGreek, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Button(
+                                    onClick = { onPlayMovie(movie) },
+                                    colors = ButtonDefaults.colors(
+                                        containerColor = CinemaColors.CinemaRed,
+                                        contentColor = Color.White,
+                                        focusedContainerColor = Color.White,
+                                        focusedContentColor = CinemaColors.CinemaRed
+                                    ),
+                                    border = ButtonDefaults.border(
+                                        focusedBorder = Border(BorderStroke(2.dp, CinemaColors.FocusBlueGlow), RoundedCornerShape(50))
+                                    )
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Αναπαραγωγή")
+                                }
+                                OutlinedButton(
+                                    onClick = { onMovieClick(movie) },
+                                    colors = OutlinedButtonDefaults.colors(
+                                        containerColor = Color(0x88141926),
+                                        contentColor = Color.White,
+                                        focusedContainerColor = CinemaColors.KidsBlue,
+                                        focusedContentColor = Color.White
+                                    )
+                                ) {
+                                    Icon(Icons.Default.Info, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Πληροφορίες")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            private val GREEK_KEYS = listOf(
+                "Α", "Β", "Γ", "Δ", "Ε", "Ζ", "Η",
+                "Θ", "Ι", "Κ", "Λ", "Μ", "Ν", "Ξ",
+                "Ο", "Π", "Ρ", "Σ", "Τ", "Υ", "Φ",
+                "Χ", "Ψ", "Ω", "A", "E", "I", "O",
+                "B", "G", "L", "M", "P", "S", "W"
+            )
+
+            @Composable
+            fun SearchScreen(onMovieClick: (Movie) -> Unit, onBack: () -> Unit) {
+                var query by remember { mutableStateOf("") }
+                var selectedCategory by remember { mutableStateOf<MovieCategory?>(null) }
+
+                val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                    if (result.resultCode == Activity.RESULT_OK) {
+                        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                        if (!spoken.isNullOrBlank()) query = spoken
+                    }
+                }
+
+                val results = remember(query, selectedCategory) { MovieRepository.search(query, selectedCategory) }
+
+                Column(
+                    modifier = Modifier.fillMaxSize().background(CinemaColors.BackgroundDark).padding(horizontal = 48.dp, vertical = 28.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Πίσω")
+                                Spacer(Modifier.width(6.dp))
+                                Text("Πίσω")
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Text(text = "Αναζήτηση Ταινιών", style = MaterialTheme.typography.headlineMedium)
+                        }
+                        Button(
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "el-GR")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Πείτε τον τίτλο της ταινίας...")
+                                }
+                                runCatching { voiceLauncher.launch(intent) }
+                            },
+                            colors = ButtonDefaults.colors(containerColor = CinemaColors.KidsBlue, contentColor = Color.White)
+                        ) {
+                            Icon(Icons.Default.Mic, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Φωνητική Αναζήτηση")
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        Column(modifier = Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(CinemaColors.CardSurface)
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                            ) {
+                                Text(
+                                    text = query.ifEmpty { "Πληκτρολογήστε τίτλο..." },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = if (query.isEmpty()) CinemaColors.TextSecondary else Color.White
+                                )
+                            }
+
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(7),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                items(GREEK_KEYS) { letter ->
+                                    Button(
+                                        onClick = { query += letter },
+                                        contentPadding = PaddingValues(vertical = 8.dp),
+                                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                                        colors = ButtonDefaults.colors(
+                                            containerColor = CinemaColors.CardSurface,
+                                            contentColor = Color.White,
+                                            focusedContainerColor = CinemaColors.KidsBlue,
+                                            focusedContentColor = Color.White
+                                        )
+                                    ) {
+                                        Text(text = letter, fontSize = 14.sp)
+                                    }
+                                }
+                            }
+
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { query += " " }, modifier = Modifier.weight(1f)) { Text("Κενό") }
+                                Button(onClick = { if (query.isNotEmpty()) query = query.dropLast(1) }) {
+                                    Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Διαγραφή")
+                                }
+                                Button(
+                                    onClick = { query = "" },
+                                    colors = ButtonDefaults.colors(containerColor = CinemaColors.CinemaRed, contentColor = Color.White)
+                                ) {
+                                    Icon(Icons.Default.Clear, contentDescription = "Καθαρισμός")
+                                }
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                item {
+                                    val isSel = selectedCategory == null
+                                    Button(
+                                        onClick = { selectedCategory = null },
+                                        colors = ButtonDefaults.colors(
+                                            containerColor = if (isSel) CinemaColors.CinemaRed else CinemaColors.CardSurface,
+                                            contentColor = Color.White,
+                                            focusedContainerColor = CinemaColors.KidsBlue
+                                        )
+                                    ) { Text("Όλες") }
+                                }
+                                items(MovieCategory.entries) { category ->
+                                    val isSel = selectedCategory == category
+                                    Button(
+                                        onClick = { selectedCategory = category },
+                                        colors = ButtonDefaults.colors(
+                                            containerColor = if (isSel) CinemaColors.CinemaRed else CinemaColors.CardSurface,
+                                            contentColor = Color.White,
+                                            focusedContainerColor = CinemaColors.KidsBlue
+                                        )
+                                    ) { Text(category.greekTitle) }
+                                }
+                            }
+
+                            if (results.isEmpty()) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Δεν βρέθηκαν ταινίες για «$query».",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = CinemaColors.TextSecondary
+                                    )
+                                }
+                            } else {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 230.dp),
+                                    contentPadding = PaddingValues(bottom = 24.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    items(results, key = { it.id }) { movie ->
+                                        MoviePosterCard(movie = movie, onClick = { onMovieClick(movie) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            @Composable
+            fun MovieDetailScreen(
+                movie: Movie,
+                onPlayClick: (Movie) -> Unit,
+                onRelatedMovieClick: (Movie) -> Unit,
+                onBack: () -> Unit
+            ) {
+                val playButtonFocus = remember { FocusRequester() }
+                val relatedMovies = remember(movie.id) {
+                    MovieRepository.allMovies.filter { it.id != movie.id && it.categories.any { cat -> cat in movie.categories } }
+                }
+                LaunchedEffect(movie.id) { playButtonFocus.requestFocus() }
+
+                Box(modifier = Modifier.fillMaxSize().background(CinemaColors.BackgroundDark)) {
+                    AsyncImage(model = movie.backdropUrl, contentDescription = movie.titleGreek, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.verticalGradient(listOf(Color(0xBB0A0D14), Color(0xE60A0D14), CinemaColors.BackgroundDark)))
+                    )
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(vertical = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),
+                                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = movie.posterUrl,
+                                    contentDescription = movie.titleGreek,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.width(240.dp).height(340.dp).clip(RoundedCornerShape(12.dp))
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(text = movie.titleGreek, style = MaterialTheme.typography.displaySmall)
+                                    Text(
+                                        text = "${movie.year}  •  ${movie.durationMinutes} λεπτά  •  ${movie.ageRating}  •  " +
+                                            movie.categories.joinToString(", ") { it.greekTitle },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = CinemaColors.FocusBlueGlow
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(CinemaColors.KidsBlue.copy(alpha = 0.25f))
+                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(text = movie.audioStatus.greekLabel, color = CinemaColors.FocusBlueGlow, fontWeight = FontWeight.Bold)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(CinemaColors.LegalGreen.copy(alpha = 0.2f))
+                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(text = "✓ ${movie.licenseInfo}", color = CinemaColors.LegalGreen, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Text(text = movie.descriptionGreek, style = MaterialTheme.typography.bodyLarge)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        Button(
+                                            onClick = { onPlayClick(movie) },
+                                            modifier = Modifier.focusRequester(playButtonFocus),
+                                            colors = ButtonDefaults.colors(
+                                                containerColor = CinemaColors.CinemaRed,
+                                                contentColor = Color.White,
+                                                focusedContainerColor = Color.White,
+                                                focusedContentColor = CinemaColors.CinemaRed
+                                            ),
+                                            border = ButtonDefaults.border(
+                                                focusedBorder = Border(BorderStroke(3.dp, CinemaColors.FocusBlueGlow), RoundedCornerShape(50))
+                                            )
+                                        ) {
+                                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Αναπαραγωγή Ταινίας")
+                                        }
+                                        OutlinedButton(onClick = onBack) {
+                                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Πίσω")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (relatedMovies.isNotEmpty()) {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        text = "Παρόμοιες Ταινίες",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        modifier = Modifier.padding(horizontal = 48.dp)
+                                    )
+                                    LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        items(relatedMovies, key = { it.id }) { related ->
+                                            MoviePosterCard(movie = related, onClick = { onRelatedMovieClick(related) })
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            @Composable
+            fun PlayerScreen(movie: Movie, onBack: () -> Unit) {
+                val context = LocalContext.current
+                var showControls by remember { mutableStateOf(true) }
+                var isPlaying by remember { mutableStateOf(true) }
+                var currentPositionMs by remember { mutableLongStateOf(0L) }
+                var durationMs by remember { mutableLongStateOf(1L) }
+
+                val exoPlayer = remember(movie.id) {
+                    ExoPlayer.Builder(context).build().apply {
+                        trackSelectionParameters = TrackSelectionParameters.Builder(context)
+                            .setPreferredAudioLanguages("el", "ell", "gre")
+                            .setPreferredTextLanguages("el", "ell", "gre")
+                            .build()
+                        val mediaItemBuilder = MediaItem.Builder().setUri(movie.streamUrl)
+                        if (!movie.greekSubtitlesUrl.isNullOrBlank()) {
+                            val subtitle = MediaItem.SubtitleConfiguration.Builder(Uri.parse(movie.greekSubtitlesUrl))
+                                .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+                                .setLanguage("el")
+                                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                                .build()
+                            mediaItemBuilder.setSubtitleConfigurations(listOf(subtitle))
+                        }
+                        val greekDubUrl = movie.greekDubAudioUrl
+                        if (!greekDubUrl.isNullOrBlank()) {
+                            val ds = DefaultHttpDataSource.Factory()
+                            val videoSource = ProgressiveMediaSource.Factory(ds).createMediaSource(mediaItemBuilder.build())
+                            val audioSource = ProgressiveMediaSource.Factory(ds).createMediaSource(MediaItem.fromUri(greekDubUrl))
+                            setMediaSource(MergingMediaSource(videoSource, audioSource))
+                        } else {
+                            setMediaItem(mediaItemBuilder.build())
+                        }
+                        prepare()
+                        playWhenReady = true
+                    }
+                }
+
+                DisposableEffect(Unit) { onDispose { exoPlayer.release() } }
+
+                LaunchedEffect(showControls, isPlaying) {
+                    while (true) {
+                        currentPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        durationMs = exoPlayer.duration.coerceAtLeast(1L)
+                        isPlaying = exoPlayer.isPlaying
+                        delay(500L)
+                    }
+                }
+
+                LaunchedEffect(showControls) {
+                    if (showControls && exoPlayer.isPlaying) {
+                        delay(4000L)
+                        showControls = false
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .focusable()
+                        .onPreviewKeyEvent { keyEvent ->
+                            if (keyEvent.type == KeyEventType.KeyDown) {
+                                showControls = true
+                                when (keyEvent.key) {
+                                    Key.MediaPlayPause, Key.Spacebar -> {
+                                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                        true
+                                    }
+                                    Key.DirectionLeft -> {
+                                        exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                        true
+                                    }
+                                    Key.DirectionRight -> {
+                                        exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
+                                        true
+                                    }
+                                    Key.Back, Key.Escape -> {
+                                        onBack()
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            } else false
+                        }
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                player = exoPlayer
+                                useController = false
+                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                layoutParams = FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    AnimatedVisibility(visible = showControls, enter = fadeIn(), exit = fadeOut()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Brush.verticalGradient(listOf(Color(0xAA0A0D14), Color.Transparent, Color(0xDD0A0D14))))
+                                .padding(horizontal = 48.dp, vertical = 28.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = onBack) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Πίσω")
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(text = movie.titleGreek, style = MaterialTheme.typography.headlineMedium)
+                                }
+                                Text(text = movie.audioStatus.greekLabel, color = CinemaColors.FocusBlueGlow, style = MaterialTheme.typography.titleMedium)
+                            }
+
+                            Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                val progress = (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                                Box(modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.25f))) {
+                                    Box(modifier = Modifier.fillMaxWidth(progress).background(CinemaColors.CinemaRed).padding(vertical = 3.dp))
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(text = formatTime(currentPositionMs), color = Color.White)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        Button(onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) }) {
+                                            Icon(Icons.Default.Replay10, contentDescription = "-10 δευτ.")
+                                        }
+                                        Button(
+                                            onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() },
+                                            colors = ButtonDefaults.colors(containerColor = CinemaColors.CinemaRed, contentColor = Color.White)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                contentDescription = null
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(if (isPlaying) "Παύση" else "Συνέχεια")
+                                        }
+                                        Button(onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L) }) {
+                                            Icon(Icons.Default.Forward10, contentDescription = "+10 δευτ.")
+                                        }
+                                    }
+                                    Text(text = formatTime(durationMs), color = CinemaColors.TextSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            private fun formatTime(ms: Long): String {
+                val totalSeconds = (ms / 1000).coerceAtLeast(0)
+                return "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+            }
+
+        run: |
+          python3 -c "
+          import os, pathlib
+          files = {
+              'settings.gradle.kts': os.environ['FILE_SETTINGS'],
+              'build.gradle.kts': os.environ['FILE_ROOT_BUILD'],
+              'gradle.properties': os.environ['FILE_GRADLE_PROPS'],
+              'app/build.gradle.kts': os.environ['FILE_APP_BUILD'],
+              'app/src/main/AndroidManifest.xml': os.environ['FILE_MANIFEST'],
+              'app/src/main/res/drawable/tv_icon.xml': os.environ['FILE_ICON'],
+              'app/src/main/res/drawable/tv_banner.xml': os.environ['FILE_BANNER'],
+              'app/src/main/java/cy/cinemakids/tv/MainActivity.kt': os.environ['FILE_MAIN'],
+          }
+          for path, content in files.items():
+              p = pathlib.Path(path)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content, encoding='utf-8')
+          "
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINEMA-KIDS-CY-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
